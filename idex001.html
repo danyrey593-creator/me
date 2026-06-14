@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Vault</title>
+<style>
+  :root {
+    --purple-50: #EEEDFE;
+    --purple-100: #CECBF6;
+    --purple-400: #7F77DD;
+    --purple-600: #534AB7;
+    --purple-800: #3C3489;
+    --teal-50: #E1F5EE;
+    --teal-600: #0F6E56;
+    --amber-50: #FAEEDA;
+    --amber-600: #854F0B;
+    --red-50: #FCEBEB;
+    --red-600: #A32D2D;
+    --bg: #f5f5f7;
+    --surface: #ffffff;
+    --surface2: #f0f0f3;
+    --text: #1a1a2e;
+    --text2: #555570;
+    --text3: #9999aa;
+    --border: rgba(0,0,0,0.1);
+    --border2: rgba(0,0,0,0.18);
+    --radius: 12px;
+    --radius-sm: 8px;
+    --radius-pill: 999px;
+    --shadow: 0 2px 12px rgba(83,74,183,0.08);
+    --accent: #534AB7;
+    --accent-light: #EEEDFE;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #13131f;
+      --surface: #1e1e2e;
+      --surface2: #27273a;
+      --text: #e8e8f0;
+      --text2: #9090aa;
+      --text3: #55556a;
+      --border: rgba(255,255,255,0.08);
+      --border2: rgba(255,255,255,0.15);
+      --shadow: 0 2px 12px rgba(0,0,0,0.3);
+      --accent-light: #26215C;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  /* ── Layout ── */
+  .app { display: flex; flex-direction: column; min-height: 100vh; max-width: 480px; margin: 0 auto; }
+  @media (min-width: 900px) {
+    body { display: flex; align-items: flex-start; justify-content: center; padding: 2rem; }
+    .app { max-width: 420px; border: 0.5px solid var(--border2); border-radius: 24px; overflow: hidden; box-shadow: 0 8px 40px rgba(83,74,183,0.12); min-height: 700px; background: var(--surface); }
+  }
+
+  /* ── Screens ── */
+  .screen { display: none; flex-direction: column; min-height: 100vh; background: var(--bg); }
+  .screen.active { display: flex; }
+  @media (min-width: 900px) { .screen { min-height: 700px; background: var(--surface); } }
+
+  /* ── Lock screen ── */
+  #lock { align-items: center; justify-content: center; padding: 2rem; text-align: center; }
+  .lock-icon { width: 72px; height: 72px; background: var(--purple-600); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 1.5rem; }
+  .lock-icon svg { width: 32px; height: 32px; stroke: white; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .lock-title { font-size: 22px; font-weight: 600; margin-bottom: 6px; }
+  .lock-sub { font-size: 14px; color: var(--text2); margin-bottom: 2rem; }
+  .pin-dots { display: flex; gap: 12px; justify-content: center; margin-bottom: 2rem; }
+  .pin-dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--accent); background: transparent; transition: background 0.15s; }
+  .pin-dot.filled { background: var(--accent); }
+  .numpad { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; width: 220px; }
+  .num-btn { padding: 14px; background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius-sm); font-size: 20px; font-weight: 500; cursor: pointer; color: var(--text); transition: background 0.1s; }
+  .num-btn:active, .num-btn:hover { background: var(--surface2); }
+  .num-btn.del { font-size: 16px; color: var(--text2); }
+  .num-btn.empty { pointer-events: none; background: transparent; border-color: transparent; }
+  .lock-err { color: #A32D2D; font-size: 13px; margin-top: 1rem; min-height: 18px; }
+  .setup-link { margin-top: 1.5rem; font-size: 13px; color: var(--accent); cursor: pointer; text-decoration: underline; }
+
+  /* ── Top bar ── */
+  .topbar { display: flex; align-items: center; justify-content: space-between; padding: 1rem 1rem 0.75rem; background: var(--surface); border-bottom: 0.5px solid var(--border); position: sticky; top: 0; z-index: 10; }
+  .topbar-title { font-size: 16px; font-weight: 600; }
+  .topbar-btn { background: none; border: none; cursor: pointer; color: var(--text2); padding: 4px; border-radius: 6px; display: flex; align-items: center; gap: 4px; font-size: 13px; }
+  .topbar-btn:hover { background: var(--surface2); }
+  .topbar-btn svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .topbar-btn.accent { color: var(--accent); font-weight: 500; }
+
+  /* ── Vault list ── */
+  .vault-content { flex: 1; overflow-y: auto; padding: 0.75rem; }
+  .search-wrap { position: relative; margin-bottom: 0.75rem; }
+  .search-wrap svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; stroke: var(--text3); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .search-input { width: 100%; padding: 9px 10px 9px 34px; background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius-sm); font-size: 14px; color: var(--text); outline: none; }
+  .search-input:focus { border-color: var(--accent); }
+  .cat-row { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 0.75rem; scrollbar-width: none; }
+  .cat-row::-webkit-scrollbar { display: none; }
+  .cat-pill { padding: 5px 14px; border-radius: var(--radius-pill); font-size: 12px; border: 0.5px solid var(--border); cursor: pointer; background: var(--surface); color: var(--text2); white-space: nowrap; flex-shrink: 0; font-weight: 500; }
+  .cat-pill.sel { background: var(--accent-light); color: var(--accent); border-color: var(--purple-400); }
+  .section-label { font-size: 11px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: 0.06em; margin: 0.5rem 0 0.5rem; padding: 0 4px; }
+  .entry-card { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 12px; display: flex; align-items: center; gap: 12px; margin-bottom: 6px; cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s; }
+  .entry-card:hover { border-color: var(--border2); box-shadow: var(--shadow); }
+  .entry-icon { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .entry-icon svg { width: 20px; height: 20px; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .icon-pw { background: var(--purple-50); }
+  .icon-pw svg { stroke: var(--purple-600); }
+  .icon-note { background: var(--teal-50); }
+  .icon-note svg { stroke: var(--teal-600); }
+  .icon-card { background: var(--amber-50); }
+  .icon-card svg { stroke: var(--amber-600); }
+  .entry-info { flex: 1; min-width: 0; }
+  .entry-name { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .entry-sub { font-size: 12px; color: var(--text2); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .entry-arrow svg { width: 16px; height: 16px; stroke: var(--text3); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 3rem 1rem; text-align: center; gap: 8px; }
+  .empty-state svg { width: 48px; height: 48px; stroke: var(--text3); fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; margin-bottom: 6px; }
+  .empty-state p { color: var(--text2); font-size: 14px; }
+  .empty-state span { color: var(--text3); font-size: 13px; }
+
+  /* ── Bottom bar ── */
+  .bottombar { display: flex; background: var(--surface); border-top: 0.5px solid var(--border); padding: 8px 0 max(8px, env(safe-area-inset-bottom)); }
+  .nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10px; color: var(--text3); cursor: pointer; padding: 4px 0; font-weight: 500; }
+  .nav-item svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .nav-item.active { color: var(--accent); }
+  .fab-wrap { display: flex; justify-content: flex-end; padding: 0.5rem 0.75rem 0; }
+  .fab { background: var(--accent); color: white; border: none; border-radius: var(--radius-pill); padding: 10px 18px; font-size: 14px; display: flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 500; box-shadow: 0 4px 16px rgba(83,74,183,0.3); }
+  .fab:hover { background: var(--purple-800); }
+
+  /* ── Forms ── */
+  .form-wrap { flex: 1; overflow-y: auto; padding: 0.75rem; }
+  .form-group { margin-bottom: 1rem; }
+  .form-label { font-size: 12px; font-weight: 500; color: var(--text2); margin-bottom: 5px; display: block; }
+  .form-input { width: 100%; padding: 10px 12px; background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius-sm); font-size: 14px; color: var(--text); outline: none; font-family: inherit; }
+  .form-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(83,74,183,0.12); }
+  textarea.form-input { min-height: 80px; resize: vertical; }
+  .pw-wrap { position: relative; }
+  .pw-wrap .form-input { padding-right: 72px; font-family: monospace; letter-spacing: 1px; }
+  .pw-actions { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); display: flex; gap: 6px; }
+  .icon-btn { background: none; border: none; cursor: pointer; color: var(--text3); padding: 2px; border-radius: 4px; display: flex; align-items: center; }
+  .icon-btn:hover { color: var(--accent); }
+  .icon-btn svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .type-row { display: flex; gap: 6px; margin-bottom: 1rem; }
+  .type-btn { flex: 1; padding: 8px; border-radius: var(--radius-sm); border: 0.5px solid var(--border); background: var(--surface); font-size: 13px; cursor: pointer; color: var(--text2); font-weight: 500; text-align: center; }
+  .type-btn.active { background: var(--accent-light); color: var(--accent); border-color: var(--purple-400); }
+  .btn-primary { width: 100%; padding: 12px; background: var(--accent); color: white; border: none; border-radius: var(--radius-sm); font-size: 15px; font-weight: 500; cursor: pointer; margin-top: 0.5rem; }
+  .btn-primary:hover { background: var(--purple-800); }
+  .btn-danger { width: 100%; padding: 12px; background: transparent; color: var(--red-600); border: 0.5px solid var(--red-600); border-radius: var(--radius-sm); font-size: 14px; cursor: pointer; margin-top: 0.5rem; font-weight: 500; }
+  .btn-danger:hover { background: var(--red-50); }
+
+  /* ── Detail ── */
+  .detail-header { display: flex; align-items: center; gap: 12px; background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 10px; }
+  .detail-card { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 8px; }
+  .detail-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .detail-val { font-size: 14px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .detail-val.mono { font-family: monospace; letter-spacing: 1px; }
+  .copy-btn { background: none; border: none; cursor: pointer; color: var(--accent); font-size: 12px; display: flex; align-items: center; gap: 4px; flex-shrink: 0; padding: 4px 8px; border-radius: 6px; font-weight: 500; }
+  .copy-btn:hover { background: var(--accent-light); }
+  .copy-btn svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* ── Generator tab ── */
+  .gen-wrap { padding: 0.75rem; }
+  .gen-preview { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 14px; font-family: monospace; font-size: 15px; word-break: break-all; color: var(--accent); margin-bottom: 1rem; min-height: 56px; letter-spacing: 1px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .slider-group { margin-bottom: 1rem; }
+  .slider-label { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px; }
+  .slider-label span:last-child { font-weight: 600; color: var(--accent); }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .toggle-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-top: 0.5px solid var(--border); }
+  .toggle-row label { font-size: 14px; color: var(--text); }
+  .toggle { width: 40px; height: 22px; background: var(--border2); border-radius: 999px; position: relative; cursor: pointer; border: none; transition: background 0.2s; }
+  .toggle.on { background: var(--accent); }
+  .toggle::after { content: ''; position: absolute; width: 16px; height: 16px; background: white; border-radius: 50%; top: 3px; left: 3px; transition: left 0.2s; }
+  .toggle.on::after { left: 21px; }
+  .strength-bar { display: flex; gap: 4px; margin-top: 6px; }
+  .s-seg { flex: 1; height: 4px; border-radius: 2px; background: var(--border); transition: background 0.3s; }
+
+  /* ── Settings ── */
+  .settings-wrap { padding: 0.75rem; flex: 1; overflow-y: auto; }
+  .settings-section { margin-bottom: 1.5rem; }
+  .settings-section-title { font-size: 11px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 8px; padding: 0 4px; }
+  .settings-item { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius-sm); padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; cursor: pointer; }
+  .settings-item:hover { border-color: var(--border2); }
+  .settings-item-left { display: flex; align-items: center; gap: 10px; }
+  .settings-icon { width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; }
+  .settings-icon svg { width: 16px; height: 16px; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .settings-label { font-size: 14px; font-weight: 500; }
+  .settings-arrow svg { width: 16px; height: 16px; stroke: var(--text3); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .stat-row { display: flex; gap: 8px; margin-bottom: 1rem; }
+  .stat-card { flex: 1; background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius-sm); padding: 10px 12px; text-align: center; }
+  .stat-num { font-size: 22px; font-weight: 600; color: var(--accent); }
+  .stat-lbl { font-size: 11px; color: var(--text3); margin-top: 2px; }
+
+  /* ── Toast ── */
+  .toast { position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%) translateY(20px); background: #222; color: white; padding: 8px 18px; border-radius: var(--radius-pill); font-size: 13px; opacity: 0; transition: all 0.25s; pointer-events: none; z-index: 999; white-space: nowrap; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ── Change PIN modal ── */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: none; align-items: center; justify-content: center; z-index: 100; padding: 1rem; }
+  .modal-overlay.show { display: flex; }
+  .modal { background: var(--surface); border-radius: var(--radius); padding: 1.5rem; width: 100%; max-width: 340px; }
+  .modal h3 { font-size: 16px; font-weight: 600; margin-bottom: 1rem; }
+  .modal-actions { display: flex; gap: 8px; margin-top: 1rem; }
+  .btn-secondary { flex: 1; padding: 10px; background: var(--surface2); border: 0.5px solid var(--border); border-radius: var(--radius-sm); font-size: 14px; cursor: pointer; color: var(--text); font-weight: 500; }
+  .btn-secondary:hover { border-color: var(--border2); }
+  .btn-confirm { flex: 1; padding: 10px; background: var(--accent); color: white; border: none; border-radius: var(--radius-sm); font-size: 14px; cursor: pointer; font-weight: 500; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- LOCK SCREEN -->
+  <div id="lock" class="screen active">
+    <div class="lock-icon">
+      <svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+    </div>
+    <p class="lock-title">My Vault</p>
+    <p class="lock-sub" id="lock-sub">Enter your PIN to unlock</p>
+    <div class="pin-dots" id="pin-dots">
+      <div class="pin-dot"></div>
+      <div class="pin-dot"></div>
+      <div class="pin-dot"></div>
+      <div class="pin-dot"></div>
+    </div>
+    <div class="numpad">
+      <button class="num-btn" onclick="pinPress('1')">1</button>
+      <button class="num-btn" onclick="pinPress('2')">2</button>
+      <button class="num-btn" onclick="pinPress('3')">3</button>
+      <button class="num-btn" onclick="pinPress('4')">4</button>
+      <button class="num-btn" onclick="pinPress('5')">5</button>
+      <button class="num-btn" onclick="pinPress('6')">6</button>
+      <button class="num-btn" onclick="pinPress('7')">7</button>
+      <button class="num-btn" onclick="pinPress('8')">8</button>
+      <button class="num-btn" onclick="pinPress('9')">9</button>
+      <button class="num-btn empty"></button>
+      <button class="num-btn" onclick="pinPress('0')">0</button>
+      <button class="num-btn del" onclick="pinDel()">⌫</button>
+    </div>
+    <p class="lock-err" id="lock-err"></p>
+    <p class="setup-link" id="setup-link" onclick="showSetup()">First time? Set up your vault</p>
+  </div>
+
+  <!-- MAIN APP -->
+  <div id="main" class="screen">
+
+    <!-- VAULT TAB -->
+    <div id="tab-vault" class="tab-content">
+      <div class="topbar">
+        <span class="topbar-title">My Vault</span>
+        <button class="topbar-btn" onclick="showLock()">
+          <svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        </button>
+      </div>
+      <div class="vault-content">
+        <div class="search-wrap">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+          <input class="search-input" type="text" placeholder="Search entries…" id="search-input" oninput="renderList()">
+        </div>
+        <div class="cat-row" id="cat-row">
+          <div class="cat-pill sel" onclick="setFilter('all',this)">All</div>
+          <div class="cat-pill" onclick="setFilter('password',this)">🔑 Passwords</div>
+          <div class="cat-pill" onclick="setFilter('note',this)">📝 Notes</div>
+          <div class="cat-pill" onclick="setFilter('card',this)">💳 Cards</div>
+        </div>
+        <div id="entry-list"></div>
+      </div>
+      <div class="fab-wrap">
+        <button class="fab" onclick="showAdd()">
+          <svg style="width:18px;height:18px;stroke:white;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          New entry
+        </button>
+      </div>
+      <div class="bottombar" id="nav-vault">
+        <div class="nav-item active" onclick="switchTab('vault')">
+          <svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          Vault
+        </div>
+        <div class="nav-item" onclick="switchTab('gen')">
+          <svg viewBox="0 0 24 24"><path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z"/><path d="M7 7h.01"/></svg>
+          Generator
+        </div>
+        <div class="nav-item" onclick="switchTab('settings')">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          Settings
+        </div>
+      </div>
+    </div>
+
+    <!-- GENERATOR TAB -->
+    <div id="tab-gen" class="tab-content" style="display:none;flex-direction:column;">
+      <div class="topbar"><span class="topbar-title">Password generator</span></div>
+      <div class="gen-wrap" style="flex:1;overflow-y:auto;">
+        <div class="gen-preview">
+          <span id="gen-output" style="flex:1;word-break:break-all;"></span>
+          <button class="icon-btn" onclick="generatePassword()" title="Regenerate">
+            <svg style="width:20px;height:20px;" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          </button>
+        </div>
+        <div class="strength-bar" id="strength-bar">
+          <div class="s-seg"></div><div class="s-seg"></div><div class="s-seg"></div><div class="s-seg"></div>
+        </div>
+        <p id="strength-label" style="font-size:12px;color:var(--text3);margin:6px 0 1rem;"></p>
+        <div class="slider-group">
+          <div class="slider-label"><span>Length</span><span id="len-out">16</span></div>
+          <input type="range" min="8" max="64" value="16" id="len-slider" oninput="document.getElementById('len-out').textContent=this.value;generatePassword()">
+        </div>
+        <div class="toggle-row">
+          <label>Uppercase (A–Z)</label>
+          <button class="toggle on" id="tog-upper" onclick="toggleBtn(this);generatePassword()"></button>
+        </div>
+        <div class="toggle-row">
+          <label>Numbers (0–9)</label>
+          <button class="toggle on" id="tog-num" onclick="toggleBtn(this);generatePassword()"></button>
+        </div>
+        <div class="toggle-row">
+          <label>Symbols (!@#…)</label>
+          <button class="toggle" id="tog-sym" onclick="toggleBtn(this);generatePassword()"></button>
+        </div>
+        <div class="toggle-row" style="border-bottom:0.5px solid var(--border);">
+          <label>Exclude ambiguous chars</label>
+          <button class="toggle" id="tog-amb" onclick="toggleBtn(this);generatePassword()"></button>
+        </div>
+        <button class="btn-primary" style="margin-top:1rem;" onclick="copyGen()">Copy password</button>
+      </div>
+      <div class="bottombar">
+        <div class="nav-item" onclick="switchTab('vault')">
+          <svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          Vault
+        </div>
+        <div class="nav-item active" onclick="switchTab('gen')">
+          <svg viewBox="0 0 24 24"><path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z"/><path d="M7 7h.01"/></svg>
+          Generator
+        </div>
+        <div class="nav-item" onclick="switchTab('settings')">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          Settings
+        </div>
+      </div>
+    </div>
+
+    <!-- SETTINGS TAB -->
+    <div id="tab-settings" class="tab-content" style="display:none;flex-direction:column;">
+      <div class="topbar"><span class="topbar-title">Settings</span></div>
+      <div class="settings-wrap">
+        <div class="stat-row">
+          <div class="stat-card"><div class="stat-num" id="stat-pw">0</div><div class="stat-lbl">Passwords</div></div>
+          <div class="stat-card"><div class="stat-num" id="stat-note">0</div><div class="stat-lbl">Notes</div></div>
+          <div class="stat-card"><div class="stat-num" id="stat-card">0</div><div class="stat-lbl">Cards</div></div>
+        </div>
+        <div class="settings-section">
+          <div class="settings-section-title">Security</div>
+          <div class="settings-item" onclick="openChangePIN()">
+            <div class="settings-item-left">
+              <div class="settings-icon" style="background:var(--purple-50);">
+                <svg viewBox="0 0 24 24" style="stroke:var(--purple-600);"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              </div>
+              <span class="settings-label">Change PIN</span>
+            </div>
+            <div class="settings-arrow"><svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></div>
+          </div>
+          <div class="settings-item" onclick="exportData()">
+            <div class="settings-item-left">
+              <div class="settings-icon" style="background:var(--teal-50);">
+                <svg viewBox="0 0 24 24" style="stroke:var(--teal-600);"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              </div>
+              <span class="settings-label">Export data (JSON)</span>
+            </div>
+            <div class="settings-arrow"><svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></div>
+          </div>
+          <div class="settings-item" onclick="confirmClear()">
+            <div class="settings-item-left">
+              <div class="settings-icon" style="background:var(--red-50);">
+                <svg viewBox="0 0 24 24" style="stroke:var(--red-600);"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+              </div>
+              <span class="settings-label" style="color:var(--red-600);">Clear all data</span>
+            </div>
+            <div class="settings-arrow"><svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></div>
+          </div>
+        </div>
+        <div class="settings-section">
+          <div class="settings-section-title">About</div>
+          <div class="settings-item" style="cursor:default;">
+            <div class="settings-item-left">
+              <div class="settings-icon" style="background:var(--surface2);">
+                <svg viewBox="0 0 24 24" style="stroke:var(--text2);"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+              </div>
+              <span class="settings-label">My Vault v1.0</span>
+            </div>
+            <span style="font-size:12px;color:var(--text3);">Local only</span>
+          </div>
+        </div>
+      </div>
+      <div class="bottombar">
+        <div class="nav-item" onclick="switchTab('vault')">
+          <svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          Vault
+        </div>
+        <div class="nav-item" onclick="switchTab('gen')">
+          <svg viewBox="0 0 24 24"><path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z"/><path d="M7 7h.01"/></svg>
+          Generator
+        </div>
+        <div class="nav-item active" onclick="switchTab('settings')">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          Settings
+        </div>
+      </div>
+    </div>
+
+    <!-- ADD / EDIT SCREEN -->
+    <div id="screen-add" style="display:none;flex-direction:column;flex:1;">
+      <div class="topbar">
+        <button class="topbar-btn" onclick="showVault()">
+          <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+          Back
+        </button>
+        <span class="topbar-title" id="add-title">New entry</span>
+        <button class="topbar-btn accent" onclick="saveEntry()">Save</button>
+      </div>
+      <div class="form-wrap">
+        <div class="type-row" id="type-row">
+          <button class="type-btn active" onclick="setType('password',this)">🔑 Password</button>
+          <button class="type-btn" onclick="setType('note',this)">📝 Note</button>
+          <button class="type-btn" onclick="setType('card',this)">💳 Card</button>
+        </div>
+        <div id="form-password">
+          <div class="form-group"><label class="form-label">Title *</label><input class="form-input" id="f-title" placeholder="e.g. Gmail, Netflix…"></div>
+          <div class="form-group"><label class="form-label">Username / Email</label><input class="form-input" id="f-user" placeholder="your@email.com" type="email"></div>
+          <div class="form-group"><label class="form-label">Password *</label>
+            <div class="pw-wrap">
+              <input class="form-input" id="f-pw" placeholder="Enter or generate…" type="password">
+              <div class="pw-actions">
+                <button class="icon-btn" onclick="togglePwVis('f-pw')" title="Show/hide">
+                  <svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+                <button class="icon-btn" onclick="injectGen()" title="Generate">
+                  <svg viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+          <div class="form-group"><label class="form-label">Website URL</label><input class="form-input" id="f-url" placeholder="https://" type="url"></div>
+          <div class="form-group"><label class="form-label">Notes</label><textarea class="form-input" id="f-notes" placeholder="Optional notes…"></textarea></div>
+          <div class="form-group"><label class="form-label">Tags (comma separated)</label><input class="form-input" id="f-tags" placeholder="work, personal…"></div>
+        </div>
+        <div id="form-note" style="display:none;">
+          <div class="form-group"><label class="form-label">Title *</label><input class="form-input" id="fn-title" placeholder="Note title…"></div>
+          <div class="form-group"><label class="form-label">Content *</label><textarea class="form-input" id="fn-content" placeholder="Your secure note…" style="min-height:160px;"></textarea></div>
+          <div class="form-group"><label class="form-label">Tags</label><input class="form-input" id="fn-tags" placeholder="work, personal…"></div>
+        </div>
+        <div id="form-card" style="display:none;">
+          <div class="form-group"><label class="form-label">Card label *</label><input class="form-input" id="fc-label" placeholder="e.g. Visa personal"></div>
+          <div class="form-group"><label class="form-label">Card number *</label><input class="form-input" id="fc-num" placeholder="0000 0000 0000 0000" maxlength="19" oninput="fmtCard(this)"></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;" class="form-group">
+            <div><label class="form-label">Expiry</label><input class="form-input" id="fc-exp" placeholder="MM/YY" maxlength="5" oninput="fmtExp(this)"></div>
+            <div><label class="form-label">CVV</label><input class="form-input" id="fc-cvv" placeholder="•••" maxlength="4" type="password"></div>
+          </div>
+          <div class="form-group"><label class="form-label">Cardholder name</label><input class="form-input" id="fc-name" placeholder="Name on card"></div>
+          <div class="form-group"><label class="form-label">Tags</label><input class="form-input" id="fc-tags" placeholder="bank, personal…"></div>
+        </div>
+        <button class="btn-primary" onclick="saveEntry()">Save entry</button>
+      </div>
+    </div>
+
+    <!-- DETAIL SCREEN -->
+    <div id="screen-detail" style="display:none;flex-direction:column;flex:1;">
+      <div class="topbar">
+        <button class="topbar-btn" onclick="showVault()">
+          <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+          Back
+        </button>
+        <span class="topbar-title" id="detail-topbar-title">Details</span>
+        <button class="topbar-btn accent" onclick="editCurrent()">Edit</button>
+      </div>
+      <div class="form-wrap" id="detail-body"></div>
+    </div>
+
+  </div><!-- /main -->
+
+</div><!-- /app -->
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- Change PIN Modal -->
+<div class="modal-overlay" id="pin-modal">
+  <div class="modal">
+    <h3>Change PIN</h3>
+    <div class="form-group"><label class="form-label">Current PIN</label><input class="form-input" id="pin-old" type="password" maxlength="4" inputmode="numeric" placeholder="••••"></div>
+    <div class="form-group"><label class="form-label">New PIN (4 digits)</label><input class="form-input" id="pin-new" type="password" maxlength="4" inputmode="numeric" placeholder="••••"></div>
+    <div class="form-group"><label class="form-label">Confirm new PIN</label><input class="form-input" id="pin-new2" type="password" maxlength="4" inputmode="numeric" placeholder="••••"></div>
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closePinModal()">Cancel</button>
+      <button class="btn-confirm" onclick="changePIN()">Change</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Storage helpers ──
+const DB_KEY = 'vault_entries';
+const PIN_KEY = 'vault_pin';
+const SALT = 'myvault_salt_v1';
+
+function hashPIN(pin) {
+  let h = 0;
+  const str = SALT + pin;
+  for (let i = 0; i < str.length; i++) {
+    h = ((h << 5) - h) + str.charCodeAt(i);
+    h |= 0;
+  }
+  return h.toString(36);
+}
+
+function loadEntries() {
+  try { return JSON.parse(localStorage.getItem(DB_KEY) || '[]'); } catch { return []; }
+}
+function saveEntries(arr) { localStorage.setItem(DB_KEY, JSON.stringify(arr)); }
+function getStoredPIN() { return localStorage.getItem(PIN_KEY); }
+function saveStoredPIN(pin) { localStorage.setItem(PIN_KEY, hashPIN(pin)); }
+
+// ── State ──
+let entries = [];
+let currentFilter = 'all';
+let editingId = null;
+let currentType = 'password';
+let pinBuffer = '';
+let isSettingUp = false;
+let setupStep = 0;
+let setupPIN = '';
+
+// ── Init ──
+function init() {
+  entries = loadEntries();
+  const stored = getStoredPIN();
+  if (!stored) {
+    document.getElementById('lock-sub').textContent = 'Set a 4-digit PIN to get started';
+    document.getElementById('setup-link').style.display = 'none';
+    isSettingUp = true;
+    setupStep = 1;
+  } else {
+    document.getElementById('setup-link').style.display = 'block';
+  }
+  generatePassword();
+}
+
+// ── Lock / PIN ──
+function pinPress(d) {
+  if (pinBuffer.length >= 4) return;
+  pinBuffer += d;
+  updateDots();
+  if (pinBuffer.length === 4) setTimeout(() => handlePIN(), 100);
+}
+function pinDel() { pinBuffer = pinBuffer.slice(0,-1); updateDots(); }
+function updateDots() {
+  document.querySelectorAll('.pin-dot').forEach((dot, i) => {
+    dot.classList.toggle('filled', i < pinBuffer.length);
+  });
+}
+function handlePIN() {
+  const err = document.getElementById('lock-err');
+  if (isSettingUp) {
+    if (setupStep === 1) {
+      setupPIN = pinBuffer; pinBuffer = '';
+      updateDots();
+      document.getElementById('lock-sub').textContent = 'Confirm your PIN';
+      setupStep = 2;
+    } else {
+      if (pinBuffer === setupPIN) {
+        saveStoredPIN(pinBuffer);
+        isSettingUp = false; setupStep = 0; setupPIN = '';
+        pinBuffer = ''; updateDots();
+        err.textContent = '';
+        unlockVault();
+      } else {
+        err.textContent = 'PINs do not match. Try again.';
+        pinBuffer = ''; updateDots();
+        setupStep = 1; setupPIN = '';
+        document.getElementById('lock-sub').textContent = 'Set a 4-digit PIN';
+      }
+    }
+  } else {
+    if (hashPIN(pinBuffer) === getStoredPIN()) {
+      err.textContent = ''; pinBuffer = ''; updateDots();
+      unlockVault();
+    } else {
+      err.textContent = 'Incorrect PIN.';
+      pinBuffer = ''; updateDots();
+    }
+  }
+}
+function showSetup() {
+  isSettingUp = true; setupStep = 1; pinBuffer = ''; updateDots();
+  document.getElementById('lock-sub').textContent = 'Set a new 4-digit PIN';
+  document.getElementById('lock-err').textContent = '';
+}
+function unlockVault() {
+  document.getElementById('lock').classList.remove('active');
+  document.getElementById('main').classList.add('active');
+  switchTab('vault');
+  renderList();
+  updateStats();
+}
+function showLock() {
+  pinBuffer = ''; updateDots();
+  document.getElementById('lock-err').textContent = '';
+  document.getElementById('lock-sub').textContent = 'Enter your PIN to unlock';
+  document.getElementById('main').classList.remove('active');
+  document.getElementById('lock').classList.add('active');
+}
+
+// ── Tab switching ──
+function switchTab(tab) {
+  ['vault','gen','settings'].forEach(t => {
+    const el = document.getElementById('tab-'+t);
+    if (el) el.style.display = t === tab ? 'flex' : 'none';
+  });
+  document.getElementById('screen-add').style.display = 'none';
+  document.getElementById('screen-detail').style.display = 'none';
+  if (tab === 'settings') updateStats();
+}
+
+// ── Vault list ──
+let activeFilter = 'all';
+function setFilter(f, el) {
+  activeFilter = f;
+  document.querySelectorAll('.cat-pill').forEach(p => p.classList.remove('sel'));
+  el.classList.add('sel');
+  renderList();
+}
+function renderList() {
+  const q = document.getElementById('search-input').value.toLowerCase();
+  const list = document.getElementById('entry-list');
+  const filtered = entries.filter(e => {
+    if (activeFilter !== 'all' && e.type !== activeFilter) return false;
+    if (q) {
+      const title = (e.title || e.label || '').toLowerCase();
+      const sub = (e.username || e.content || e.cardNumber || '').toLowerCase();
+      return title.includes(q) || sub.includes(q);
+    }
+    return true;
+  });
+  if (!filtered.length) {
+    list.innerHTML = `<div class="empty-state">
+      <svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      <p>${q ? 'No results found' : 'No entries yet'}</p>
+      <span>${q ? 'Try a different search' : 'Tap + New entry to add one'}</span>
+    </div>`; return;
+  }
+  list.innerHTML = filtered.map(e => {
+    const iconClass = e.type === 'password' ? 'icon-pw' : e.type === 'note' ? 'icon-note' : 'icon-card';
+    const icon = e.type === 'password'
+      ? `<svg viewBox="0 0 24 24"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>`
+      : e.type === 'note'
+      ? `<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>`
+      : `<svg viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>`;
+    const title = e.title || e.label || 'Untitled';
+    const sub = e.type === 'password' ? (e.username || e.url || '') : e.type === 'note' ? 'Secure note' : `Ending ${(e.cardNumber||'').slice(-4)}`;
+    return `<div class="entry-card" onclick="showDetail('${e.id}')">
+      <div class="entry-icon ${iconClass}">${icon}</div>
+      <div class="entry-info"><div class="entry-name">${esc(title)}</div><div class="entry-sub">${esc(sub)}</div></div>
+      <div class="entry-arrow"><svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></div>
+    </div>`;
+  }).join('');
+}
+
+// ── Add/Edit ──
+function showAdd() {
+  editingId = null;
+  document.getElementById('add-title').textContent = 'New entry';
+  setType('password', document.querySelector('.type-btn'));
+  clearForms();
+  showAddScreen();
+}
+function showAddScreen() {
+  ['tab-vault','tab-gen','tab-settings'].forEach(t => { const el = document.getElementById(t); if(el) el.style.display='none'; });
+  document.getElementById('screen-detail').style.display = 'none';
+  document.getElementById('screen-add').style.display = 'flex';
+}
+function clearForms() {
+  ['f-title','f-user','f-pw','f-url','f-notes','f-tags','fn-title','fn-content','fn-tags','fc-label','fc-num','fc-exp','fc-cvv','fc-name','fc-tags'].forEach(id => {
+    const el = document.getElementById(id); if(el) el.value = '';
+  });
+}
+function setType(type, btn) {
+  currentType = type;
+  document.querySelectorAll('.type-btn').forEach(b => b.classList.remove('active'));
+  if(btn) btn.classList.add('active');
+  document.getElementById('form-password').style.display = type === 'password' ? 'block' : 'none';
+  document.getElementById('form-note').style.display = type === 'note' ? 'block' : 'none';
+  document.getElementById('form-card').style.display = type === 'card' ? 'block' : 'none';
+}
+function saveEntry() {
+  let entry = editingId ? entries.find(e=>e.id===editingId) : { id: Date.now().toString(36)+Math.random().toString(36).slice(2), type: currentType, createdAt: new Date().toISOString() };
+  entry.type = currentType;
+  entry.updatedAt = new Date().toISOString();
+  if (currentType === 'password') {
+    const title = document.getElementById('f-title').value.trim();
+    if (!title) { toast('Title is required'); return; }
+    entry.title = title;
+    entry.username = document.getElementById('f-user').value.trim();
+    entry.password = document.getElementById('f-pw').value;
+    entry.url = document.getElementById('f-url').value.trim();
+    entry.notes = document.getElementById('f-notes').value.trim();
+    entry.tags = document.getElementById('f-tags').value.split(',').map(t=>t.trim()).filter(Boolean);
+  } else if (currentType === 'note') {
+    const title = document.getElementById('fn-title').value.trim();
+    const content = document.getElementById('fn-content').value.trim();
+    if (!title || !content) { toast('Title and content are required'); return; }
+    entry.title = title;
+    entry.content = content;
+    entry.tags = document.getElementById('fn-tags').value.split(',').map(t=>t.trim()).filter(Boolean);
+  } else {
+    const label = document.getElementById('fc-label').value.trim();
+    const num = document.getElementById('fc-num').value.trim();
+    if (!label || !num) { toast('Label and card number required'); return; }
+    entry.label = label;
+    entry.cardNumber = num;
+    entry.expiry = document.getElementById('fc-exp').value.trim();
+    entry.cvv = document.getElementById('fc-cvv').value;
+    entry.cardholder = document.getElementById('fc-name').value.trim();
+    entry.tags = document.getElementById('fc-tags').value.split(',').map(t=>t.trim()).filter(Boolean);
+  }
+  if (!editingId) entries.unshift(entry);
+  saveEntries(entries);
+  toast('Saved!');
+  showVault();
+}
+
+// ── Detail ──
+function showDetail(id) {
+  const e = entries.find(x=>x.id===id);
+  if (!e) return;
+  editingId = id;
+  document.getElementById('detail-topbar-title').textContent = e.title || e.label || 'Details';
+  const body = document.getElementById('detail-body');
+  const iconClass = e.type === 'password' ? 'icon-pw' : e.type === 'note' ? 'icon-note' : 'icon-card';
+  const date = new Date(e.updatedAt || e.createdAt).toLocaleDateString();
+  let html = `<div class="detail-header">
+    <div class="entry-icon ${iconClass}" style="width:44px;height:44px;">
+      ${e.type==='password'?`<svg viewBox="0 0 24 24" style="width:22px;height:22px;stroke:var(--purple-600);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>`:
+      e.type==='note'?`<svg viewBox="0 0 24 24" style="width:22px;height:22px;stroke:var(--teal-600);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>`:
+      `<svg viewBox="0 0 24 24" style="width:22px;height:22px;stroke:var(--amber-600);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>`}
+    </div>
+    <div><p style="font-weight:500;font-size:15px;">${esc(e.title||e.label||'Untitled')}</p>
+    <p style="font-size:12px;color:var(--text2);">${e.type.charAt(0).toUpperCase()+e.type.slice(1)} · Updated ${date}</p></div>
+  </div>`;
+
+  if (e.type === 'password') {
+    if (e.username) html += detailCard('Username / Email', esc(e.username), false, `copyText('${esc(e.username)}')`);
+    if (e.password) html += detailCard('Password', '••••••••', true, `copyText('${e.password.replace(/'/g,"\\'")}')`, `toggleDetailPw(this,'${e.password.replace(/'/g,"\\'")}')` );
+    if (e.url) html += `<div class="detail-card"><p class="form-label">Website</p><div class="detail-row"><span class="detail-val" style="color:var(--accent);">${esc(e.url)}</span><a href="${esc(e.url)}" target="_blank" style="color:var(--accent);font-size:12px;font-weight:500;">Open ↗</a></div></div>`;
+    if (e.notes) html += `<div class="detail-card"><p class="form-label">Notes</p><p style="font-size:14px;color:var(--text2);line-height:1.6;">${esc(e.notes)}</p></div>`;
+    if (e.tags?.length) html += `<div class="detail-card"><p class="form-label">Tags</p><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">${e.tags.map(t=>`<span style="background:var(--surface2);padding:3px 10px;border-radius:999px;font-size:12px;">${esc(t)}</span>`).join('')}</div></div>`;
+  } else if (e.type === 'note') {
+    html += `<div class="detail-card"><p class="form-label">Content</p><p style="font-size:14px;line-height:1.7;white-space:pre-wrap;">${esc(e.content)}</p></div>`;
+    if (e.tags?.length) html += `<div class="detail-card"><p class="form-label">Tags</p><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">${e.tags.map(t=>`<span style="background:var(--surface2);padding:3px 10px;border-radius:999px;font-size:12px;">${esc(t)}</span>`).join('')}</div></div>`;
+  } else {
+    const masked = '•••• •••• •••• ' + (e.cardNumber||'').replace(/\s/g,'').slice(-4);
+    html += detailCard('Card number', masked, true, `copyText('${(e.cardNumber||'').replace(/'/g,"\\'")}')`, `toggleDetailCard(this,'${(e.cardNumber||'').replace(/'/g,"\\'")}','${masked}')`);
+    if (e.expiry) html += detailCard('Expiry', esc(e.expiry), false);
+    if (e.cvv) html += detailCard('CVV', '•••', true, `copyText('${e.cvv}')`, `toggleDetailPw(this,'${e.cvv}')`);
+    if (e.cardholder) html += detailCard('Cardholder', esc(e.cardholder), false);
+  }
+  html += `<button class="btn-primary" onclick="editCurrent()" style="margin-top:0.5rem;">Edit entry</button>`;
+  html += `<button class="btn-danger" onclick="deleteEntry('${e.id}')">Delete entry</button>`;
+  body.innerHTML = html;
+
+  ['tab-vault','tab-gen','tab-settings'].forEach(t => { const el = document.getElementById(t); if(el) el.style.display='none'; });
+  document.getElementById('screen-add').style.display = 'none';
+  document.getElementById('screen-detail').style.display = 'flex';
+}
+function detailCard(label, val, isMono, copyFn, toggleFn) {
+  return `<div class="detail-card"><p class="form-label">${label}</p>
+  <div class="detail-row">
+    <span class="detail-val ${isMono?'mono':''}" ${toggleFn?`data-hidden="1"`:''}>${val}</span>
+    <div style="display:flex;gap:8px;flex-shrink:0;">
+      ${toggleFn?`<button class="copy-btn" onclick="${toggleFn}"><svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>`:''}
+      ${copyFn?`<button class="copy-btn" onclick="${copyFn}"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copy</button>`:''}
+    </div>
+  </div></div>`;
+}
+function toggleDetailPw(btn, real) {
+  const span = btn.closest('.detail-row').querySelector('.detail-val');
+  const hidden = span.dataset.hidden === '1';
+  span.textContent = hidden ? real : '••••••••';
+  span.dataset.hidden = hidden ? '0' : '1';
+}
+function toggleDetailCard(btn, real, masked) {
+  const span = btn.closest('.detail-row').querySelector('.detail-val');
+  const hidden = span.dataset.hidden === '1';
+  span.textContent = hidden ? real : masked;
+  span.dataset.hidden = hidden ? '0' : '1';
+}
+function editCurrent() {
+  const e = entries.find(x=>x.id===editingId);
+  if (!e) return;
+  document.getElementById('add-title').textContent = 'Edit entry';
+  clearForms();
+  currentType = e.type;
+  document.querySelectorAll('.type-btn').forEach(b => b.classList.remove('active'));
+  const typeMap = { password: 0, note: 1, card: 2 };
+  const btns = document.querySelectorAll('.type-btn');
+  if (btns[typeMap[e.type]]) btns[typeMap[e.type]].classList.add('active');
+  setType(e.type, null);
+  if (e.type === 'password') {
+    document.getElementById('f-title').value = e.title||'';
+    document.getElementById('f-user').value = e.username||'';
+    document.getElementById('f-pw').value = e.password||'';
+    document.getElementById('f-url').value = e.url||'';
+    document.getElementById('f-notes').value = e.notes||'';
+    document.getElementById('f-tags').value = (e.tags||[]).join(', ');
+  } else if (e.type === 'note') {
+    document.getElementById('fn-title').value = e.title||'';
+    document.getElementById('fn-content').value = e.content||'';
+    document.getElementById('fn-tags').value = (e.tags||[]).join(', ');
+  } else {
+    document.getElementById('fc-label').value = e.label||'';
+    document.getElementById('fc-num').value = e.cardNumber||'';
+    document.getElementById('fc-exp').value = e.expiry||'';
+    document.getElementById('fc-cvv').value = e.cvv||'';
+    document.getElementById('fc-name').value = e.cardholder||'';
+    document.getElementById('fc-tags').value = (e.tags||[]).join(', ');
+  }
+  showAddScreen();
+}
+function deleteEntry(id) {
+  if (!confirm('Delete this entry?')) return;
+  entries = entries.filter(e=>e.id!==id);
+  saveEntries(entries);
+  toast('Deleted');
+  showVault();
+}
+function showVault() {
+  document.getElementById('screen-add').style.display = 'none';
+  document.getElementById('screen-detail').style.display = 'none';
+  switchTab('vault');
+  renderList();
+}
+
+// ── Generator ──
+function generatePassword() {
+  const len = parseInt(document.getElementById('len-slider').value);
+  const upper = document.getElementById('tog-upper').classList.contains('on');
+  const nums = document.getElementById('tog-num').classList.contains('on');
+  const syms = document.getElementById('tog-sym').classList.contains('on');
+  const noAmb = document.getElementById('tog-amb').classList.contains('on');
+  let chars = 'abcdefghijklmnopqrstuvwxyz';
+  if (upper) chars += noAmb ? 'ABCDEFGHJKLMNPQRSTUVWXYZ' : 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  if (nums) chars += noAmb ? '23456789' : '0123456789';
+  if (syms) chars += '!@#$%^&*()-_=+[]{}|;:,.<>?';
+  if (!chars) chars = 'abcdefghijklmnopqrstuvwxyz';
+  const arr = new Uint8Array(len);
+  crypto.getRandomValues(arr);
+  const pw = Array.from(arr).map(b => chars[b % chars.length]).join('');
+  document.getElementById('gen-output').textContent = pw;
+  updateStrength(pw);
+}
+function updateStrength(pw) {
+  let score = 0;
+  if (pw.length >= 12) score++;
+  if (pw.length >= 20) score++;
+  if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) score++;
+  if (/[0-9]/.test(pw)) score++;
+  if (/[^a-zA-Z0-9]/.test(pw)) score++;
+  const segs = document.querySelectorAll('.s-seg');
+  const colors = ['#E24B4A','#EF9F27','#1D9E75','#0F6E56'];
+  const labels = ['Weak','Fair','Good','Strong'];
+  const level = Math.min(Math.floor(score / 1.3), 3);
+  segs.forEach((s, i) => { s.style.background = i <= level ? colors[level] : 'var(--border)'; });
+  document.getElementById('strength-label').textContent = labels[level];
+}
+function toggleBtn(el) { el.classList.toggle('on'); }
+function copyGen() {
+  const pw = document.getElementById('gen-output').textContent;
+  copyText(pw);
+}
+function injectGen() {
+  generatePassword();
+  const pw = document.getElementById('gen-output').textContent;
+  const el = document.getElementById('f-pw');
+  if (el) { el.value = pw; el.type = 'text'; }
+}
+
+// ── Utility ──
+function copyText(text) {
+  navigator.clipboard.writeText(text).then(() => toast('Copied!')).catch(() => {
+    const ta = document.createElement('textarea');
+    ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy');
+    document.body.removeChild(ta); toast('Copied!');
+  });
+}
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2000);
+}
+function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function togglePwVis(id) {
+  const el = document.getElementById(id);
+  el.type = el.type === 'password' ? 'text' : 'password';
+}
+function fmtCard(el) {
+  let v = el.value.replace(/\D/g,'').slice(0,16);
+  el.value = v.replace(/(.{4})/g,'$1 ').trim();
+}
+function fmtExp(el) {
+  let v = el.value.replace(/\D/g,'');
+  if (v.length > 2) v = v.slice(0,2)+'/'+v.slice(2,4);
+  el.value = v;
+}
+function updateStats() {
+  document.getElementById('stat-pw').textContent = entries.filter(e=>e.type==='password').length;
+  document.getElementById('stat-note').textContent = entries.filter(e=>e.type==='note').length;
+  document.getElementById('stat-card').textContent = entries.filter(e=>e.type==='card').length;
+}
+function exportData() {
+  const blob = new Blob([JSON.stringify(entries, null, 2)], {type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = 'vault-export.json'; a.click();
+}
+function confirmClear() {
+  if (confirm('This will delete ALL your vault entries and reset your PIN. Are you sure?')) {
+    localStorage.removeItem(DB_KEY); localStorage.removeItem(PIN_KEY);
+    entries = []; showLock();
+    isSettingUp = true; setupStep = 1;
+    document.getElementById('lock-sub').textContent = 'Set a new 4-digit PIN';
+    document.getElementById('setup-link').style.display = 'none';
+    toast('All data cleared');
+  }
+}
+
+// ── Change PIN ──
+function openChangePIN() { document.getElementById('pin-modal').classList.add('show'); }
+function closePinModal() {
+  document.getElementById('pin-modal').classList.remove('show');
+  ['pin-old','pin-new','pin-new2'].forEach(id => document.getElementById(id).value='');
+}
+function changePIN() {
+  const old = document.getElementById('pin-old').value;
+  const n1 = document.getElementById('pin-new').value;
+  const n2 = document.getElementById('pin-new2').value;
+  if (hashPIN(old) !== getStoredPIN()) { toast('Current PIN is wrong'); return; }
+  if (n1.length !== 4 || !/^\d{4}$/.test(n1)) { toast('New PIN must be 4 digits'); return; }
+  if (n1 !== n2) { toast('New PINs do not match'); return; }
+  saveStoredPIN(n1); closePinModal(); toast('PIN changed!');
+}
+
+init();
+</script>
+</body>
+</html>
